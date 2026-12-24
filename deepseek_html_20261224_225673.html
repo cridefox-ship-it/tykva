@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Тыквенная ферма</title>
+    <style>
+        :root {
+            --bg-color: #2c3e50;
+            --panel-bg: #34495e;
+            --accent: #e67e22;
+            --accent-hover: #d35400;
+            --text: #ecf0f1;
+            --soil: #5d4037;
+            --soil-wet: #3e2723;
+        }
+        * { box-sizing: border-box; user-select: none; }
+        body {
+            margin: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        header {
+            width: 100%;
+            background: var(--panel-bg);
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            flex-wrap: wrap;
+            gap: 10px;
+            z-index: 10;
+        }
+        .stats {
+            display: flex;
+            gap: 20px;
+            font-size: 1.1rem;
+            font-weight: bold;
+        }
+        .weather-badge {
+            padding: 5px 12px;
+            border-radius: 20px;
+            background: rgba(0,0,0,0.3);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        button {
+            background: var(--accent);
+            color: white;
+            border: none;
+            padding: 8px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background 0.2s, transform 0.1s;
+        }
+        button:hover:not(:disabled) { background: var(--accent-hover); }
+        button:active:not(:disabled) { transform: scale(0.96); }
+        button:disabled { background: #7f8c8d; cursor: not-allowed; opacity: 0.7; }
+        button.active-tool { outline: 3px solid #f1c40f; background: #d35400; }
+
+        .controls {
+            margin: 20px 0;
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            justify-content: center;
+            z-index: 10;
+        }
+        .farm-container {
+            position: relative;
+            padding: 20px;
+            background: #27ae60;
+            border-radius: 15px;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.3), 0 10px 20px rgba(0,0,0,0.4);
+            margin-bottom: 20px;
+            transition: transform 0.1s;
+        }
+        .wind-shake {
+            animation: shake 0.5s infinite;
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-3px) rotate(-0.5deg); }
+            75% { transform: translateX(3px) rotate(0.5deg); }
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(4, 95px);
+            gap: 12px;
+        }
+        .plot {
+            width: 95px;
+            height: 95px;
+            background: var(--soil);
+            border-radius: 10px;
+            border: 3px solid #4e342e;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            position: relative;
+            transition: background 0.3s;
+        }
+        .plot.wet { background: var(--soil-wet); border-color: #261612; }
+        .plot:hover { filter: brightness(1.1); }
+        .plant-icon { font-size: 2.5rem; transition: transform 0.3s; }
+        .progress-bar {
+            width: 80%;
+            height: 6px;
+            background: rgba(0,0,0,0.5);
+            border-radius: 3px;
+            margin-top: 5px;
+            overflow: hidden;
+        }
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #f39c12, #e67e22);
+            width: 0%;
+            transition: width 0.3s;
+        }
+        .plot.ready { box-shadow: 0 0 15px #f1c40f; border-color: #f1c40f; }
+        .plot .badge {
+            position: absolute;
+            top: 3px;
+            right: 5px;
+            font-size: 0.7rem;
+            background: rgba(0,0,0,0.4);
+            padding: 1px 5px;
+            border-radius: 8px;
+        }
+        .plot .price {
+            position: absolute;
+            bottom: 3px;
+            right: 5px;
+            font-size: 0.7rem;
+            color: #f1c40f;
+            font-weight: bold;
+        }
+        .log {
+            width: min(600px, 90vw);
+            background: rgba(0,0,0,0.3);
+            border-radius: 10px;
+            padding: 10px 15px;
+            font-size: 0.9rem;
+            max-height: 100px;
+            overflow-y: auto;
+            margin-bottom: 20px;
+        }
+        .log p { margin: 3px 0; }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="stats">
+            <span>🪙 <span id="money">50</span></span>
+            <span>🎃 <span id="harvest">0</span></span>
+        </div>
+        <div class="weather-badge" id="weather">☀️ Солнечно</div>
+    </header>
+
+    <div class="controls">
+        <button id="tool-plant" class="active-tool">🌱 Посадить (5)</button>
+        <button id="tool-water">💧 Полить</button>
+        <button id="tool-harvest">🧺 Собрать</button>
+        <button id="next-day">⏭ День вперёд</button>
+        <button id="restart">🔄 Заново</button>
+    </div>
+
+    <div class="farm-container" id="farm">
+        <div class="grid" id="grid"></div>
+    </div>
+
+    <div class="log" id="log"></div>
+
+<script>
+    const PLOTS = 16;
+    const PLANT_COST = 5;
+    const PUMPKIN_PRICE = 15;
+    const GROWTH_PER_DAY = 25; // % за день при поливе
+    const DRY_LOSS = 0;        // без полива не растёт
+
+    const WEATHERS = [
+        { id: 'sun',  icon: '☀️', name: 'Солнечно', growth: 1.0,  dry: 1.0 },
+        { id: 'rain', icon: '🌧️', name: 'Дождь',    growth: 1.2,  dry: 0.5 },
+        { id: 'wind', icon: '💨', name: 'Ветер',    growth: 0.8,  dry: 1.5 },
+    ];
+
+    let state;
+    let tool = 'plant';
+
+    const gridEl = document.getElementById('grid');
+    const logEl = document.getElementById('log');
+    const moneyEl = document.getElementById('money');
+    const harvestEl = document.getElementById('harvest');
+    const weatherEl = document.getElementById('weather');
+    const farmEl = document.getElementById('farm');
+
+    function initState() {
+        return {
+            money: 50,
+            harvest: 0,
+            day: 1,
+            weather: WEATHERS[0],
+            plots: Array.from({ length: PLOTS }, () => ({
+                planted: false,
+                growth: 0,
+                wet: false,
+                ready: false,
+            })),
+            gameOver: false,
+        };
+    }
+
+    function log(msg) {
+        const p = document.createElement('p');
+        p.textContent = msg;
+        logEl.appendChild(p);
+        logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    function render() {
+        gridEl.innerHTML = '';
+        state.plots.forEach((plot, i) => {
+            const div = document.createElement('div');
+            div.className = 'plot';
+            if (plot.wet) div.classList.add('wet');
+            if (plot.ready) div.classList.add('ready');
+            div.dataset.i = i;
+
+            if (plot.planted) {
+                const icon = document.createElement('div');
+                icon.className = 'plant-icon';
+                // Стадии роста
+                if (plot.growth < 30) icon.textContent = '🌱';
+                else if (plot.growth < 60) icon.textContent = '🌿';
+                else if (plot.growth < 100) icon.textContent = '🍃';
+                else icon.textContent = '🎃';
+                div.appendChild(icon);
+
+                const bar = document.createElement('div');
+                bar.className = 'progress-bar';
+                const fill = document.createElement('div');
+                fill.className = 'progress-fill';
+                fill.style.width = Math.min(100, plot.growth) + '%';
+                bar.appendChild(fill);
+                div.appendChild(bar);
+
+                if (plot.ready) {
+                    const price = document.createElement('div');
+                    price.className = 'price';
+                    price.textContent = '🪙' + PUMPKIN_PRICE;
+                    div.appendChild(price);
+                }
+            }
+            gridEl.appendChild(div);
+        });
+
+        moneyEl.textContent = state.money;
+        harvestEl.textContent = state.harvest;
+        weatherEl.textContent = state.weather.icon + ' ' + state.weather.name;
+
+        farmEl.classList.toggle('wind-shake', state.weather.id === 'wind');
+
+        document.getElementById('tool-plant').disabled = state.gameOver;
+        document.getElementById('tool-water').disabled = state.gameOver;
+        document.getElementById('tool-harvest').disabled = state.gameOver;
+        document.getElementById('next-day').disabled = state.gameOver;
+    }
+
+    function setTool(t) {
+        tool = t;
+        ['plant', 'water', 'harvest'].forEach(id => {
+            document.getElementById('tool-' + id)
+                .classList.toggle('active-tool', id === t);
+        });
+    }
+
+    function handlePlotClick(i) {
+        if (state.gameOver) return;
+        const plot = state.plots[i];
+
+        if (tool === 'plant') {
+            if (plot.planted) { log('🌱 Здесь уже растёт тыква.'); return; }
+            if (state.money < PLANT_COST) { log('❌ Не хватает монет на посадку.'); return; }
+            state.money -= PLANT_COST;
+            plot.planted = true;
+            plot.growth = 0;
+            plot.wet = false;
+            plot.ready = false;
+            log(`🌱 Посажена тыква на грядке ${i + 1}. Потрачено ${PLANT_COST}🪙`);
+        } else if (tool === 'water') {
+            if (!plot.planted) { log('💧 Сначала посадите тыкву.'); return; }
+            if (plot.ready) { log('🎃 Тыква уже готова, полейте другую.'); return; }
+            plot.wet = true;
+            log(`💧 Грядка ${i + 1} полита.`);
+        } else if (tool === 'harvest') {
+            if (!plot.ready) { log('🧺 Тут ещё нечего собирать.'); return; }
+            state.money += PUMPKIN_PRICE;
+            state.harvest += 1;
+            plot.planted = false;
+            plot.growth = 0;
+            plot.wet = false;
+            plot.ready = false;
+            log(`🎃 Собрана тыква! +${PUMPKIN_PRICE}🪙`);
+        }
+        render();
+    }
+
+    function nextDay() {
+        if (state.gameOver) return;
+        state.day += 1;
+
+        // Смена погоды
+        state.weather = WEATHERS[Math.floor(Math.random() * WEATHERS.length)];
+
+        let grown = 0;
+        state.plots.forEach(plot => {
+            if (!plot.planted || plot.ready) return;
+
+            if (plot.wet || state.weather.id === 'rain') {
+                const inc = GROWTH_PER_DAY * state.weather.growth;
+                plot.growth = Math.min(100, plot.growth + inc);
+                grown++;
+                if (plot.growth >= 100) plot.ready = true;
+            }
+
+            // Высыхание
+            if (state.weather.id === 'sun') plot.wet = false;
+            else if (state.weather.id === 'wind' && Math.random() < 0.6) plot.wet = false;
+        });
+
+        log(`📅 День ${state.day}. Погода: ${state.weather.icon} ${state.weather.name}. Выросло грядок: ${grown}`);
+
+        // Проверка проигрыша: нет денег, нет растений, нет готовых
+        const anyPlanted = state.plots.some(p => p.planted);
+        if (state.money < PLANT_COST && !anyPlanted) {
+            state.gameOver = true;
+            log('💀 Игра окончена: нет денег и нечего собирать.');
+        }
+        render();
+    }
+
+    function restart() {
+        state = initState();
+        logEl.innerHTML = '';
+        setTool('plant');
+        log('🍂 Добро пожаловать на тыквенную ферму! Сажайте, поливайте и собирайте урожай.');
+        render();
+    }
+
+    gridEl.addEventListener('click', e => {
+        const plot = e.target.closest('.plot');
+        if (plot) handlePlotClick(+plot.dataset.i);
+    });
+
+    document.getElementById('tool-plant').addEventListener('click', () => setTool('plant'));
+    document.getElementById('tool-water').addEventListener('click', () => setTool('water'));
+    document.getElementById('tool-harvest').addEventListener('click', () => setTool('harvest'));
+    document.getElementById('next-day').addEventListener('click', nextDay);
+    document.getElementById('restart').addEventListener('click', restart);
+
+    restart();
+</script>
+</body>
+</html>
